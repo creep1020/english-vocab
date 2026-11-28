@@ -72,7 +72,7 @@ button{cursor:pointer}button:disabled{opacity:.4;cursor:default}.primary{backgro
 .keke-stage-dots{display:flex;justify-content:center;gap:8px;margin-top:9px;color:#b8a8d3;font-size:13px}.keke-stage-dots .active{color:#e78bb9;text-shadow:0 1px 3px #f5c4dc}
 .keke-preview-tools{margin-top:10px;padding:10px;border:1px dashed #bba5df;border-radius:12px;background:#fbf8ff}.keke-preview-tools .preview-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.keke-preview-tools button{padding:8px 4px;font-size:12px}.keke-preview-tools button.active{background:#8d6bd6;color:#fff;border-color:#8d6bd6}
 @keyframes kekeFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-</style><style>.verb-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;margin-top:8px;font-size:14px}.verb-row button{padding:7px 6px;font-size:12px;min-width:0;white-space:nowrap}.record-audio,.record-result audio{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}.record-result{min-width:0;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}.vocab-example{font-size:.8em;margin-top:6px}.item-main{min-width:0;max-width:100%}.list li{grid-template-columns:28px minmax(0,1fr);gap:7px}</style></head>
+</style><style>.verb-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;margin-top:8px;font-size:14px}.verb-row button{padding:7px 6px;font-size:12px;min-width:0;white-space:nowrap}.record-audio,.record-result audio{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}.record-result{min-width:0;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}.vocab-example{font-size:.8em;margin-top:6px}.item-main{min-width:0;max-width:100%}.list li{grid-template-columns:28px minmax(0,1fr);gap:7px}</style><style>.calday{min-width:0;height:auto!important;min-height:52px;overflow-wrap:anywhere}.calday span:last-child{font-size:10px;white-space:normal}</style></head>
  <script>
 if ('serviceWorker' in navigator) {
   let appRefreshing = false;
@@ -101,7 +101,7 @@ if ('serviceWorker' in navigator) {
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>🗣️ 오늘의 말하기 복습</strong><span class="small" id="reviewGateCount"></span></div>
  <div class="small" id="reviewGateHint" style="margin-top:7px">한글을 보고 영어 문장을 말해 보세요.</div>
  <div id="reviewGateProgress" style="margin-top:10px"><span id="reviewGateProgressBar"></span></div>
- <div class="review-question" id="reviewGateKorean"></div>
+ <div class="review-question" id="reviewGateKorean"></div><button type="button" id="reviewListenV22">🔊 영어 듣기</button>
  <div class="small" id="reviewGateNumber" style="text-align:center"></div>
  <button id="reviewMicBtn" type="button">🎙️ 영어로 말하기</button>
  <div id="reviewFeedback" style="margin-top:10px" aria-live="polite">마이크 버튼을 누르고 영어 문장을 말해 주세요.</div>
@@ -186,11 +186,13 @@ const $=id=>document.getElementById(id);
 const today=new Date();today.setHours(0,0,0,0);
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 let previewDay=null,viewMode='ko',calendarDate=new Date(today.getFullYear(),today.getMonth(),1);
+function appDialog(message, input=false, initial=''){return new Promise(resolve=>{const d=document.createElement('dialog');d.style.cssText='max-width:85vw;border:0;border-radius:14px;padding:20px;color:#222;background:white';const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=message;d.append(p);const field=document.createElement('input');if(input){field.value=initial;d.append(field);}const yes=document.createElement('button'),no=document.createElement('button');yes.textContent='확인';no.textContent='취소';d.append(no,yes);const finish=v=>{d.close();d.remove();resolve(v);};yes.onclick=()=>finish(input?field.value:true);no.onclick=()=>finish(input?null:false);d.oncancel=e=>{e.preventDefault();finish(input?null:false);};document.body.append(d);d.showModal();});} function appConfirm(m){return appDialog(m);} function appPrompt(m,v=''){return appDialog(m,true,v);}
 function readRecords(){try{return JSON.parse(localStorage.getItem('vocabSeq1981Records')||'{}')}catch(e){return {}}}
 function startDate(){let v=$('startDate').value||localStorage.getItem('vocabSeq1981Start')||iso(today);return new Date(v+'T00:00:00')}
-function currentDay(){if(previewDay!==null)return previewDay;let diff=Math.floor((today-startDate())/86400000)+1;return Math.max(1,Math.min(DATA.length,diff))}
+function completedDays(records=readRecords()){return new Set(Object.keys(records).filter(k=>records[k]===true).map(k=>Number(k.split("|")[1])).filter(n=>n>=1&&n<=DATA.length));}
+function currentDay(){if(previewDay!==null)return previewDay;const done=completedDays();return DATA.findIndex((_,i)=>!done.has(i+1))>=0?DATA.findIndex((_,i)=>!done.has(i+1))+1:DATA.length;}
 function key(date,day){return date+'|'+day}
-function selectedDate(){return previewDay===null?iso(today):null}
+function selectedDate(){return iso(today)}
 let listMode='all';
 function readMap(name){try{return JSON.parse(localStorage.getItem(name)||'{}')}catch(e){return {}}}
 function writeMap(name,obj){localStorage.setItem(name,JSON.stringify(obj))}
@@ -235,16 +237,24 @@ const DEFAULT_REWARDS=[
  {id:'r_amusement',cost:100,title:'놀이동산 가기',desc:'가족과 놀이동산 가기'},
  {id:'r_trip',cost:200,title:'국내여행',desc:'가족과 국내여행 가기'}
 ];
+function mergeRewardShop(remote={},local={}) {
+ const deletedRewards={...(remote.deletedRewards||{}),...(local.deletedRewards||{})};
+ const resetAt=Math.max(Number(remote.resetAt||0),Number(local.resetAt||0));
+ const earned=Number(remote.resetAt||0)>Number(local.resetAt||0)?{...(remote.earned||{})}:Number(local.resetAt||0)>Number(remote.resetAt||0)?{...(local.earned||{})}:{...(remote.earned||{}),...(local.earned||{})};
+ const rewards=(Number(remote.catalogAt||0)>Number(local.catalogAt||0)?remote.rewards:local.rewards)||remote.rewards||[];
+ return {...remote,...local,resetAt,earned,deletedRewards,catalogAt:Math.max(Number(remote.catalogAt||0),Number(local.catalogAt||0)),rewards:rewards.filter(r=>!deletedRewards[r.id]),requests:{...(remote.requests||{}),...(local.requests||{})}};
+}
 function rewardShopData(){
  const saved=readMap(REWARD_SHOP_KEY);
  if(!Array.isArray(saved.rewards)) saved.rewards=DEFAULT_REWARDS.map(x=>({...x}));
  if(!saved.requests||typeof saved.requests!=='object')saved.requests={};
+ saved.rewards=saved.rewards.filter(r=>!saved.deletedRewards?.[r.id]);
  return saved;
 }
 function saveRewardShop(data){writeMap(REWARD_SHOP_KEY,data);if(window.ilbbangSaveSharedRewardShop)window.ilbbangSaveSharedRewardShop(data).catch(e=>console.warn('공통 보상 저장 대기:',e));renderRewards();renderParentRewardShop();}
 let sharedRewardShopActive=false;
 window.ilbbangGetLocalRewardShop=()=>{const shop=rewardShopData();shop.earned={...(shop.earned||{})};if(!shop.resetAt)for(const k of Object.keys(starAwards()))shop.earned['english-vocab|'+k]=true;return shop;};
-window.ilbbangOnSharedRewardShop=(data)=>{if(!data)return;sharedRewardShopActive=true;const local=rewardShopData();const merged={...data,rewards:Array.isArray(data.rewards)?data.rewards:local.rewards,requests:{...(local.requests||{}),...(data.requests||{})},earned:{...(data.earned||{})}};const missingLocalAwards=!merged.resetAt&&Object.keys(starAwards()).some(k=>!merged.earned['english-vocab|'+k]);if(!merged.resetAt)for(const k of Object.keys(starAwards()))merged.earned['english-vocab|'+k]=true;const missingLocalRequests=Object.keys(local.requests||{}).some(id=>!data.requests?.[id]);writeMap(REWARD_SHOP_KEY,merged);if((missingLocalAwards||missingLocalRequests||!Array.isArray(data.rewards))&&window.ilbbangSaveSharedRewardShop)window.ilbbangSaveSharedRewardShop(merged).catch(e=>console.warn(e));renderRewards();renderParentRewardShop();};
+window.ilbbangOnSharedRewardShop=(data)=>{if(!data)return;sharedRewardShopActive=true;const local=rewardShopData();const merged=mergeRewardShop(local,data);const missingLocalAwards=!merged.resetAt&&Object.keys(starAwards()).some(k=>!merged.earned['english-vocab|'+k]);if(!merged.resetAt)for(const k of Object.keys(starAwards()))merged.earned['english-vocab|'+k]=true;const missingLocalRequests=Object.keys(local.requests||{}).some(id=>!data.requests?.[id]);writeMap(REWARD_SHOP_KEY,merged);if((missingLocalAwards||missingLocalRequests||!Array.isArray(data.rewards))&&window.ilbbangSaveSharedRewardShop)window.ilbbangSaveSharedRewardShop(merged).catch(e=>console.warn(e));renderRewards();renderParentRewardShop();};
 function shopRequests(){return rewardShopData().requests||{}}
 function rewardStatusLabel(status){return ({pending:'부모님 확인 대기',approved:'승인 · 사용 가능',used:'사용 완료',rejected:'거절됨',cancelled:'취소됨'})[status]||'상태 확인 중'}
 function studyDates(){return [...new Set(Object.keys(readRecords()).filter(k=>readRecords()[k]===true).map(k=>k.split('|')[0]))].sort();}
@@ -254,7 +264,7 @@ function starAwards(){return readMap(REWARD_KEY)}
 function redeemedRequests(){return shopRequests()}
 function availableStars(){const awards=starAwards(),shop=rewardShopData(),spent=shop.requests||{};const earned=sharedRewardShopActive?Object.values(shop.earned||{}).filter(Boolean).length:Object.keys(awards).filter(k=>awards[k]).length;return Math.max(0,earned-Object.values(spent).filter(x=>x&&(x.status==='approved'||x.status==='used')).reduce((a,x)=>a+(Number(x.cost)||0),0));}
 function kekeGrowthDays(){const saved=localStorage.getItem(KEKE_PROGRESS_KEY);if(saved!==null)return readMap(KEKE_PROGRESS_KEY);const initial={};studyDates().forEach(date=>initial[date]=true);writeMap(KEKE_PROGRESS_KEY,initial);return initial;}
-function awardToday(isNewCompletion=false){const k=key(iso(today),currentDay()),awards=starAwards();if(!awards[k]){awards[k]=true;writeMap(REWARD_KEY,awards);if(window.ilbbangRecordSharedStarAward)window.ilbbangRecordSharedStarAward('english-vocab|'+k).catch(e=>console.warn('공통 별 적립 대기:',e));}if(isNewCompletion){const days=kekeGrowthDays();days[iso(today)]=true;writeMap(KEKE_PROGRESS_KEY,days);}}
+function awardToday(isNewCompletion=false){const k=key(iso(today),currentDay()),awards=starAwards();if(!Object.keys(awards).some(a=>awards[a]&&Number(a.split("|")[1])===currentDay())){awards[k]=true;writeMap(REWARD_KEY,awards);if(window.ilbbangRecordSharedStarAward)window.ilbbangRecordSharedStarAward('english-vocab|'+k).catch(e=>console.warn('공통 별 적립 대기:',e));}if(isNewCompletion){const days=kekeGrowthDays();days[iso(today)]=true;writeMap(KEKE_PROGRESS_KEY,days);}}
 function renderKekeGrowth(){
  const completedDays=Object.keys(kekeGrowthDays()).length;
  const days=Math.min(30,completedDays);
@@ -844,16 +854,16 @@ function finishRecording(){
 function render(){
  ensureReviewSchedules();
  const due=dueReviewItems();
- const day=currentDay(),data=DATA[day-1],records=readRecords(),done=!!records[key(iso(today),day)];
+ const day=currentDay(),data=DATA[day-1],records=readRecords(),done=completedDays(records).has(day);
  const checked=readMap('vocabSeq1981Checked'),review=readMap('vocabSeq1981Review'),speaking=speakingPasses();
  const allSentencesDone=data.items.every(x=>!!checked[x.no]);
  const allSpeakingPassed=data.items.every(x=>itemPassed(x,speaking));
- const dailyPending=previewDay===null&&allSentencesDone?todayDailyReviewItems():[];
+ const dailyPending=allSentencesDone?todayDailyReviewItems():[];
  const reviewModeNow=due.length?'scheduled':dailyPending.length?'daily':null;
  const reviewItems=due.length?due:dailyPending;
  const reviewLocked=!!reviewModeNow;
  $('dayBadge').textContent=`DAY ${day} / ${DATA.length}`;
- $('dateLabel').textContent=previewDay===null?today.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'}):`DAY ${day} 미리보기`;
+ $('dateLabel').textContent=today.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
  $('daySelect').value=String(day);
  $('prevDay').disabled=day===1||reviewLocked;$('nextDay').disabled=day===DATA.length||reviewLocked;
  $('startDate').disabled=reviewLocked;$('apply').disabled=reviewLocked;$('today').disabled=reviewLocked;$('daySelect').disabled=reviewLocked;
@@ -917,16 +927,16 @@ function render(){
  $('sentenceStudyPanel').style.display=reviewLocked?'none':'block';
  $('studyActionsPanel').style.display=reviewLocked?'none':'block';
  if(reviewLocked){reviewMode=reviewModeNow;renderReviewGate(reviewItems,reviewModeNow);}
- $('markDone').disabled=previewDay!==null||done||!allSentencesDone||!allSpeakingPassed||reviewLocked;
+ $('markDone').disabled=done||!allSentencesDone||!allSpeakingPassed||reviewLocked;
  $('markDone').textContent=done?'✓ 오늘 학습 완료했어요':!allSentencesDone?'문장 학습을 모두 완료해 주세요':!allSpeakingPassed?'모든 단어를 각각 2회 녹음해 주세요':'✓ 오늘 학습 완료';
- $('undoDone').disabled=previewDay!==null||!done;
+ $('undoDone').disabled=!done;
  $('bonusGameWrap').style.display='block';
- $('bonusGameBtn').disabled=previewDay!==null||!done;
+ $('bonusGameBtn').disabled=!done;
  $('bonusGameBtn').textContent=done?'🎁 보너스 미니게임 1분 도전하기':'🔒 오늘 학습 완료 후 보너스 게임 열기';
  $('bonusGameHint').textContent=done?'오늘 학습을 완료했어요! 1분 보너스 게임을 할 수 있어요.':'오늘의 20문장 학습을 완료하면 1분 보너스 게임이 열려요.';
  $('studyStatus').textContent=reviewModeNow==='scheduled'?`오늘 복습할 단어 ${due.length}개를 먼저 통과해야 새 학습을 시작할 수 있어요.`:reviewModeNow==='daily'?`오늘 추가한 복습 문장 ${dailyPending.length}개를 순서대로 통과하면 오늘 학습을 완료할 수 있어요.`:done?'오늘 학습 완료 기록이 저장되어 있어요. 달력에서 확인할 수 있습니다.':allSentencesDone&&!allSpeakingPassed?`문장 학습은 체크했어요. 2회 녹음 완료 ${data.items.filter(x=>itemPassed(x,speaking)).length}/${data.items.length}개가 필요해요.`:allSentencesDone?'모든 단어의 2회 녹음을 완료했어요! 이제 오늘 학습 완료를 누를 수 있어요.':`문장별 학습 완료를 먼저 체크해 주세요. (${todayChecked}/${data.items.length})`;
  renderCalendar();
- if(previewDay===null&&readRecords()[key(iso(today),currentDay())])awardToday();
+ 
  renderRewards();
 }
 function renderReviewGate(items,mode='scheduled'){
@@ -938,7 +948,7 @@ function renderReviewGate(items,mode='scheduled'){
  $('reviewGateCount').textContent=`남은 복습 ${items.length}개`;
  $('reviewGateHint').textContent=mode==='daily'?'오늘 복습 추가한 순서대로 한글을 보고 영어로 말해 보세요. 모두 통과해야 오늘 학습이 완료돼요.':'한글을 보고 영어로 말해 보세요. 문장이 일치하면 자동으로 통과합니다.';
  $('reviewGateProgressBar').style.width=(reviewPassedInSession/Math.max(reviewSessionTotal,reviewPassedInSession+items.length)*100)+'%';
- $('reviewGateKorean').textContent=item.ko;
+ $('reviewGateKorean').textContent=item.ko; $('reviewListenV22').onclick=()=>speakEnglish(item.en);
  $('reviewGateNumber').textContent=`문장 ${item.no}번 · ${index+1} / ${items.length}`;
  $('reviewMicBtn').style.display=showingAnswer?'none':'block';
  const nativeReviewActive=nativeVoicePending?.mode==='review';
@@ -976,7 +986,7 @@ function completeReviewItem(item,mode,usedAnswer=false,matchPercent=100){
  reviewListening=false;reviewRecognition=null;
  reviewAttemptCounts[item.no]=0;reviewFallbackNo=null;reviewFallbackMode=null;
  // 오늘 학습 문장을 복습에서 마무리하면 말하기 통과 조건도 함께 충족합니다.
- if(previewDay===null&&DATA[currentDay()-1]?.items.some(x=>x.no===item.no)){
+ if(DATA[currentDay()-1]?.items.some(x=>x.no===item.no)){
   const passed=speakingPasses(),k=speakingKey(item.no);
   for(const id of voiceIds(item)) passed[speakingKey(id)]={...passed[speakingKey(id)],passed:true,percent:matchPercent,transcript:usedAnswer?'복습 정답 확인':'복습 말하기 통과',at:new Date().toISOString()};
   writeMap(SPEAKING_PASS_KEY,passed);
@@ -1065,8 +1075,8 @@ function renderCalendar(){
  $('monthTitle').textContent=`${y}년 ${m+1}월 학습 기록`;
  let out=['일','월','화','수','목','금','토'].map(d=>`<div class="dow">${d}</div>`).join('');
  for(let i=0;i<first;i++)out+='<div></div>';
- for(let d=1;d<=last;d++){let dt=new Date(y,m,d),ds=iso(dt),done=Object.keys(r).some(k=>k.startsWith(ds+'|')&&r[k]),isToday=ds===iso(today);out+=`<div class="calday ${done?'done':''} ${isToday?'today':''}"><span>${d}</span><span>${done?'✓':''}</span></div>`;}
- $('calendar').innerHTML=out;
+ for(let d=1;d<=last;d++){let dt=new Date(y,m,d),ds=iso(dt),days=Object.keys(r).filter(k=>k.startsWith(ds+'|')&&r[k]===true).map(k=>Number(k.split('|')[1])).filter(Number.isFinite).sort((a,b)=>a-b),done=days.length>0,isToday=ds===iso(today);out+=`<div class="calday ${done?'done':''} ${isToday?'today':''}"><span>${d}</span><span>${done?days.map(n=>'DAY '+n).join(' · '):''}</span></div>`;}
+ $('calendar').innerHTML=out;const count=completedDays(r).size;const daily=Object.keys(r).filter(k=>k.startsWith(iso(today)+'|')&&r[k]===true).length;$('monthTitle').textContent+=` · 오늘 ${daily}강 / 누적 ${count}/${DATA.length}강 (${Math.round(count/DATA.length*100)}%)`;
 }
 for(let d=1;d<=DATA.length;d++){let o=document.createElement('option');o.value=d;o.textContent=`DAY ${d}`;$('daySelect').appendChild(o);}
 $('startDate').value=localStorage.getItem('vocabSeq1981Start')||iso(today);
@@ -1078,8 +1088,8 @@ $('daySelect').onchange=()=>{previewDay=Number($('daySelect').value);render()};
 $('koreanBtn').onclick=()=>{viewMode='ko';render()};
 $('englishBtn').onclick=()=>{viewMode='en';render()};
 $('bothBtn').onclick=()=>{viewMode='both';render()};
-$('markDone').onclick=()=>{if(previewDay!==null)return;if(dueReviewItems().length||todayDailyReviewItems().length){alert('오늘 복습할 단어을 먼저 모두 통과해 주세요.');render();return;}const items=DATA[currentDay()-1].items;const checked=readMap('vocabSeq1981Checked'),speaking=speakingPasses();if(!items.every(x=>!!checked[x.no])){alert('오늘의 문장 학습을 모두 체크한 뒤 완료할 수 있어요.');render();return;}if(!items.every(x=>itemPassed(x,speaking))){alert('모든 단어와 불규칙동사 각 형태를 2회 녹음해 주세요.');render();return;}let r=readRecords();r[key(iso(today),currentDay())]=true;localStorage.setItem('vocabSeq1981Records',JSON.stringify(r));awardToday(true);render()};
-$('undoDone').onclick=()=>{if(previewDay!==null)return;let r=readRecords();delete r[key(iso(today),currentDay())];localStorage.setItem('vocabSeq1981Records',JSON.stringify(r));render()};
+$('markDone').onclick=()=>{if(dueReviewItems().length||todayDailyReviewItems().length){alert('오늘 복습할 단어을 먼저 모두 통과해 주세요.');render();return;}const items=DATA[currentDay()-1].items;const checked=readMap('vocabSeq1981Checked'),speaking=speakingPasses();if(!items.every(x=>!!checked[x.no])){alert('오늘의 문장 학습을 모두 체크한 뒤 완료할 수 있어요.');render();return;}if(!items.every(x=>itemPassed(x,speaking))){alert('모든 단어와 불규칙동사 각 형태를 2회 녹음해 주세요.');render();return;}let r=readRecords();const day=currentDay();if(completedDays(r).has(day))return;previewDay=day;r[key(iso(today),day)]=true;localStorage.setItem('vocabSeq1981Records',JSON.stringify(r));awardToday(true);render()};
+$('undoDone').onclick=()=>{let r=readRecords();const day=currentDay();previewDay=day;for(const k of Object.keys(r))if(Number(k.split("|")[1])===day)delete r[k];localStorage.setItem('vocabSeq1981Records',JSON.stringify(r));render()};
 $('prevMonth').onclick=()=>{calendarDate=new Date(calendarDate.getFullYear(),calendarDate.getMonth()-1,1);renderCalendar()};
 $('nextMonth').onclick=()=>{calendarDate=new Date(calendarDate.getFullYear(),calendarDate.getMonth()+1,1);renderCalendar()};
 $('showAll').onclick=()=>{listMode='all';render()};
@@ -1094,18 +1104,19 @@ $('sentenceList').addEventListener('change',e=>{
 const BACKUP_KEYS=['vocabSeq1981Records','vocabSeq1981Start','vocabSeq1981Checked','vocabSeq1981Review',REVIEW_SCHEDULE_KEY,DAILY_REVIEW_KEY,REVIEW_RESET_KEY,'ilbbangSeqVoiceRate',REWARD_KEY,REDEEM_KEY,REWARD_SHOP_KEY,KEKE_PROGRESS_KEY,SPEAKING_PASS_KEY,SPEAKING_ATTEMPT_KEY];
 function collectBackup(){const data={};BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)data[k]=v;});return {app:'vocabSeq1981',version:1,createdAt:new Date().toISOString(),data};}
 $('exportBackup').onclick=()=>{
- try{const payload=collectBackup();const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`일빵빵_학습기록_백업_${iso(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);$('backupStatus').textContent='백업 파일을 저장했어요. 파일을 안전한 곳에 보관해 주세요.';}
+ try{const payload=collectBackup();if(typeof window.IlbbangAndroid?.saveBackup==='function'){window.IlbbangAndroid.saveBackup(JSON.stringify(payload,null,2));return;}const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`영어는단어다_학습기록_백업_${iso(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);$('backupStatus').textContent='백업 파일을 저장했어요. 파일을 안전한 곳에 보관해 주세요.';}
  catch(err){$('backupStatus').textContent='백업 파일을 만들지 못했어요: '+err.message;}
 };
+window.onVocabBackupSaved=(ok,message)=>{$('backupStatus').textContent=message;};
 $('importBackup').onclick=()=>$('backupFile').click();
 $('backupFile').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
- try{const obj=JSON.parse(await file.text());if(obj.app!=='vocabSeq1981'||!obj.data||typeof obj.data!=='object')throw new Error('일빵빵 백업 파일이 아닙니다.');
+ try{const obj=JSON.parse(await file.text());if(obj.app!=='vocabSeq1981'||obj.version!==1||!obj.data||typeof obj.data!=='object'||Array.isArray(obj.data)||!Object.keys(obj.data).some(k=>BACKUP_KEYS.includes(k)))throw new Error('일빵빵 백업 파일이 아닙니다.');
   const valid=['vocabSeq1981Records','vocabSeq1981Checked','vocabSeq1981Review',REVIEW_SCHEDULE_KEY,DAILY_REVIEW_KEY,REWARD_KEY,REDEEM_KEY,REWARD_SHOP_KEY,KEKE_PROGRESS_KEY,SPEAKING_PASS_KEY,SPEAKING_ATTEMPT_KEY];
   for(const k of valid){if(obj.data[k]!==undefined){const parsed=JSON.parse(obj.data[k]);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('백업 데이터 형식이 올바르지 않습니다.');}}
   if(obj.data.vocabSeq1981Start!==undefined&&!/^\d{4}-\d{2}-\d{2}$/.test(obj.data.vocabSeq1981Start))throw new Error('학습 시작일 데이터가 올바르지 않습니다.');
   if(obj.data.ilbbangSeqVoiceRate!==undefined&&(!Number.isFinite(Number(obj.data.ilbbangSeqVoiceRate))||Number(obj.data.ilbbangSeqVoiceRate)<0.5||Number(obj.data.ilbbangSeqVoiceRate)>2))throw new Error('음성 속도 데이터가 올바르지 않습니다.');
-  if(!confirm('현재 이 휴대폰의 일빵빵 학습 기록을 백업 파일의 기록으로 덮어쓸까요? 백업에 없는 항목은 현재 값을 유지합니다.'))return;
+  if(!await appConfirm('현재 이 휴대폰의 영어는 단어다 학습 기록을 백업 파일의 기록으로 덮어쓸까요? 백업에 없는 항목은 현재 값을 유지합니다.'))return;
   BACKUP_KEYS.forEach(k=>{if(Object.prototype.hasOwnProperty.call(obj.data,k))localStorage.setItem(k,obj.data[k]);});
   $('startDate').value=localStorage.getItem('vocabSeq1981Start')||iso(today);
   $('voiceRate').value='0.5';$('rateLabel').textContent='0.50배';
@@ -1130,23 +1141,23 @@ $('childRewardSubmit').addEventListener('click',()=>{
  shop.requests[id]={rewardId:id,title,cost:0,reason,status:'pending',requestedAt:new Date().toISOString(),source:'child'};
  saveRewardShop(shop);$('childRewardTitle').value='';$('childRewardReason').value='';$('rewardStatus').textContent='보상을 신청했어요. 부모님이 별 개수를 정하고 승인해 주실 거예요.';
 });
-$('childRewardHistory').addEventListener('click',e=>{
+$('childRewardHistory').addEventListener('click',async e=>{
  const btn=e.target.closest('[data-child-used]');if(!btn)return;const shop=rewardShopData(),item=shop.requests[btn.dataset.childUsed];
  if(!item||item.status!=='approved')return;
- if(!confirm('이 보상을 실제로 사용했나요? 사용 완료로 기록할까요?'))return;
+ if(!await appConfirm('이 보상을 실제로 사용했나요? 사용 완료로 기록할까요?'))return;
  item.status='used';item.usedAt=new Date().toISOString();saveRewardShop(shop);
 });
-$('parentRewardCatalog').addEventListener('click',e=>{
+$('parentRewardCatalog').addEventListener('click',async e=>{
  const save=e.target.closest('[data-save-reward]'),del=e.target.closest('[data-delete-reward]');if(!save&&!del)return;
  if(window.ilbbangIsParentSettingsUnlocked?.()!==true)return;
  const shop=rewardShopData();
- if(del){const id=del.dataset.deleteReward;if(Object.values(shop.requests).some(x=>x&&x.rewardId===id&&['pending','approved'].includes(x.status))){$('parentRewardStatus').textContent='신청 또는 사용 대기 중인 보상이 있어 삭제할 수 없어요.';return;}shop.rewards=shop.rewards.filter(x=>x.id!==id);saveRewardShop(shop);return;}
+ if(del){const id=del.dataset.deleteReward;if(!await appConfirm('이 보상 항목을 삭제할까요? 기존 신청 기록은 유지됩니다.'))return;if(Object.values(shop.requests).some(x=>x&&x.rewardId===id&&['pending','approved'].includes(x.status))){$('parentRewardStatus').textContent='신청 또는 사용 대기 중인 보상이 있어 삭제할 수 없어요.';return;}shop.deletedRewards={...(shop.deletedRewards||{}),[id]:Date.now()};shop.catalogAt=Date.now();shop.rewards=shop.rewards.filter(x=>x.id!==id);saveRewardShop(shop);return;}
  const id=save.dataset.saveReward,r=shop.rewards.find(x=>x.id===id);if(!r)return;
  const title=$('parentRewardCatalog').querySelector(`[data-edit-title="${CSS.escape(id)}"]`)?.value.trim();
  const cost=Number($('parentRewardCatalog').querySelector(`[data-edit-cost="${CSS.escape(id)}"]`)?.value);
  const desc=$('parentRewardCatalog').querySelector(`[data-edit-desc="${CSS.escape(id)}"]`)?.value.trim()||'';
  if(!title||!Number.isInteger(cost)||cost<1||cost>420){$('parentRewardStatus').textContent='보상 이름과 별 개수(1~420)를 확인해 주세요.';return;}
- Object.assign(r,{title,cost,desc});saveRewardShop(shop);$('parentRewardStatus').textContent='보상 항목을 저장했어요.';
+ Object.assign(r,{title,cost,desc});shop.catalogAt=Date.now();saveRewardShop(shop);$('parentRewardStatus').textContent='보상 항목을 저장했어요.';
 });
 $('parentRewardAdd').addEventListener('click',()=>{
  if(window.ilbbangIsParentSettingsUnlocked?.()!==true)return;
@@ -1155,7 +1166,7 @@ $('parentRewardAdd').addEventListener('click',()=>{
  const shop=rewardShopData();shop.rewards.push({id:'custom_reward_'+Date.now(),title,cost,desc});saveRewardShop(shop);
  $('parentRewardNewTitle').value='';$('parentRewardNewCost').value='';$('parentRewardNewDesc').value='';$('parentRewardStatus').textContent='새 보상을 추가했어요.';
 });
-$('parentRewardRequests').addEventListener('click',e=>{
+$('parentRewardRequests').addEventListener('click',async e=>{
  if(window.ilbbangIsParentSettingsUnlocked?.()!==true)return;
  const approve=e.target.closest('[data-parent-approve]'),reject=e.target.closest('[data-parent-reject]'),used=e.target.closest('[data-parent-used]'),cancel=e.target.closest('[data-parent-cancel]');
  const btn=approve||reject||used||cancel;if(!btn)return;
@@ -1167,7 +1178,7 @@ $('parentRewardRequests').addEventListener('click',e=>{
   item.cost=cost;item.status='approved';item.approvedAt=new Date().toISOString();
  } else if(reject&&item.status==='pending') {item.status='rejected';item.rejectedAt=new Date().toISOString();}
  else if(used&&item.status==='approved') {item.status='used';item.usedAt=new Date().toISOString();}
- else if(cancel&&item.status==='approved') {if(!confirm('승인을 취소하고 차감된 별을 복구할까요?'))return;item.status='cancelled';item.cancelledAt=new Date().toISOString();}
+ else if(cancel&&item.status==='approved') {if(!await appConfirm('승인을 취소하고 차감된 별을 복구할까요?'))return;item.status='cancelled';item.cancelledAt=new Date().toISOString();}
  saveRewardShop(shop);
 });
 $('sentenceList').addEventListener('click',e=>{
@@ -1297,7 +1308,9 @@ async function registerPushDevice() {
     return false;
   }
 }
-const CLOUD_KEYS = [
+const RESET_EPOCH_KEY = "vocabSeq1981ResetEpochs";
+const RESET_GROUPS = {study:["vocabSeq1981Records","vocabSeq1981Checked","vocabSeq1981Review",REVIEW_SCHEDULE_KEY,DAILY_REVIEW_KEY,REVIEW_RESET_KEY,SPEAKING_PASS_KEY,SPEAKING_ATTEMPT_KEY,"vocabSeq1981Start"],stars:[REWARD_KEY,REDEEM_KEY],keke:["ilbbangKekeGrowthDays"]};
+const CLOUD_KEYS = [RESET_EPOCH_KEY,
   'vocabSeq1981Records', 'vocabSeq1981Start', 'vocabSeq1981Checked',
   'vocabSeq1981Review', REVIEW_SCHEDULE_KEY, DAILY_REVIEW_KEY, REVIEW_RESET_KEY, 'ilbbangSeqVoiceRate',
   'vocabSeq1981StarAwards', 'vocabSeq1981RewardRequests', 'ilbbangRewardShopData', 'ilbbangKekeGrowthDays', 'ilbbangMinseoFootballChoice',
@@ -1501,7 +1514,7 @@ function watchSharedProfiles() {
 window.ilbbangSaveSharedRewardShop = async function(localShop) {
  const linkedId=sharedAppLinks[sharedProfileLinkKey()];if(!currentUid||!syncReady||!linkedId||!localShop)return false;
  const ref=doc(db,'ilbbangShared',currentUid);
- await runTransaction(db,async transaction=>{const snap=await transaction.get(ref);const data=snap.exists()?snap.data():{};const all=data.rewardShop&&typeof data.rewardShop==='object'?{...data.rewardShop}:{};const remote=all[linkedId]&&typeof all[linkedId]==='object'?all[linkedId]:{};all[linkedId]={...remote,...localShop,rewards:Array.isArray(localShop.rewards)?localShop.rewards:(remote.rewards||[]),requests:{...(remote.requests||{}),...(localShop.requests||{})},earned:localShop.resetAt && Number(localShop.resetAt)>Number(remote.resetAt||0)?{...(localShop.earned||{})}:{...(remote.earned||{}),...(localShop.earned||{})},resetAt:Math.max(Number(remote.resetAt||0),Number(localShop.resetAt||0))};transaction.set(ref,{rewardShop:all,updatedAt:serverTimestamp()},{merge:true});});return true;
+ await runTransaction(db,async transaction=>{const snap=await transaction.get(ref);const data=snap.exists()?snap.data():{};const all=data.rewardShop&&typeof data.rewardShop==='object'?{...data.rewardShop}:{};const remote=all[linkedId]&&typeof all[linkedId]==='object'?all[linkedId]:{};all[linkedId]=mergeRewardShop(remote,localShop);transaction.set(ref,{rewardShop:all,updatedAt:serverTimestamp()},{merge:true});});return true;
 };
 window.ilbbangRecordSharedStarAward = async function(awardId) {
  const linkedId=sharedAppLinks[sharedProfileLinkKey()];if(!currentUid||!syncReady||!linkedId||!awardId)return false;
@@ -1512,9 +1525,9 @@ window.ilbbangRecordSharedStarAward = async function(awardId) {
 async function createAndLinkSharedProfile() {
   if (!syncReady || !currentUid) return;
   const localName = profiles.find(p=>p.id===activeProfileId)?.name || '현재 프로필';
-  const name = prompt(`'${localName}' 프로필에 연결할 공통 프로필 이름을 입력해 주세요. 아이를 구분할 수 있는 이름을 사용하세요.`, localName);
+  const name = await appPrompt(`'${localName}' 프로필에 연결할 공통 프로필 이름을 입력해 주세요. 아이를 구분할 수 있는 이름을 사용하세요.`, localName);
   if (!name || !name.trim()) return;
-  if (!confirm(`현재 1권 프로필 '${localName}'을 새 공통 프로필 '${name.trim()}'에 연결할까요? 다른 앱에서도 같은 아이를 선택해 연결해야 데이터가 공유됩니다.`)) return;
+  if (!await appConfirm(`현재 1권 프로필 '${localName}'을 새 공통 프로필 '${name.trim()}'에 연결할까요? 다른 앱에서도 같은 아이를 선택해 연결해야 데이터가 공유됩니다.`)) return;
   const id = 'sp_' + (crypto.randomUUID ? crypto.randomUUID().replaceAll('-', '') : Date.now().toString(36) + Math.random().toString(36).slice(2,10));
   const ref = doc(db, 'ilbbangShared', currentUid);
   try {
@@ -1544,7 +1557,7 @@ async function linkExistingSharedProfile() {
   if (existing) { $login('sharedProfileStatus').textContent = '이미 다른 공통 프로필에 연결되어 있습니다. 먼저 연결을 해제해 주세요.'; return; }
   const usedByAnotherLocalProfile = Object.entries(sharedAppLinks).some(([key, value]) => key.startsWith(SHARED_PROFILE_APP_ID + ':') && key !== sharedProfileLinkKey() && value === selectedId);
   if (usedByAnotherLocalProfile) { $login('sharedProfileStatus').textContent = '이 공통 프로필은 이미 1권의 다른 학습 프로필에 연결되어 있어요. 중복 연결은 허용하지 않습니다.'; return; }
-  if (!confirm(`현재 1권 프로필 '${localName}'을 공통 프로필 '${selected.name}'에 연결할까요? 잘못 연결하면 다른 아이의 데이터가 섞일 수 있어요.`)) return;
+  if (!await appConfirm(`현재 1권 프로필 '${localName}'을 공통 프로필 '${selected.name}'에 연결할까요? 잘못 연결하면 다른 아이의 데이터가 섞일 수 있어요.`)) return;
   const ref = doc(db, 'ilbbangShared', currentUid);
   try {
     await runTransaction(db, async transaction => {
@@ -1569,7 +1582,7 @@ async function unlinkSharedProfile() {
   const linkedId = sharedAppLinks[sharedProfileLinkKey()];
   if (!linkedId) return;
   const linkedName = sharedProfiles[linkedId]?.name || '공통 프로필';
-  if (!confirm(`현재 1권 프로필과 '${linkedName}'의 연결을 해제할까요? 공통 프로필이나 기존 학습 기록은 삭제되지 않습니다.`)) return;
+  if (!await appConfirm(`현재 1권 프로필과 '${linkedName}'의 연결을 해제할까요? 공통 프로필이나 기존 학습 기록은 삭제되지 않습니다.`)) return;
   const ref = doc(db, 'ilbbangShared', currentUid);
   try {
     await runTransaction(db, async transaction => {
@@ -1602,6 +1615,19 @@ function parseObject(value) {
 function mergeMapStrings(cloudValue, localValue) {
   const cloud = parseObject(cloudValue), local = parseObject(localValue);
   return JSON.stringify({ ...cloud, ...local });
+}
+function protectResetEpochs(merged, cloudData, localData) {
+  const a=parseObject(cloudData?.[RESET_EPOCH_KEY]), b=parseObject(localData?.[RESET_EPOCH_KEY]), epochs={...a,...b};
+  for(const [group,keys] of Object.entries(RESET_GROUPS)) {
+    const x=Number(a[group]||0),y=Number(b[group]||0); epochs[group]=Math.max(x,y);
+    if(x===y) continue;
+    const source=x>y?cloudData:localData;
+    for(const k of keys) {if(source?.[k]!==undefined) merged[k]=source[k];else delete merged[k];}
+  }
+  merged[RESET_EPOCH_KEY]=JSON.stringify(epochs);return merged;
+}
+function markResetEpoch(group) {
+ const epochs=parseObject(localStorage.getItem(RESET_EPOCH_KEY));epochs[group]=Math.max(Date.now(),Number(epochs[group]||0)+1);localStorage.setItem(RESET_EPOCH_KEY,JSON.stringify(epochs));
 }
 function mergeSnapshots(cloudData, localData) {
   const merged = { ...(cloudData || {}) };
@@ -1648,7 +1674,7 @@ function mergeSnapshots(cloudData, localData) {
   for (const key of ['vocabSeq1981Start','ilbbangSeqVoiceRate']) {
     if (cloudData?.[key] === undefined && localData?.[key] !== undefined) merged[key] = localData[key];
   }
-  return merged;
+  return protectResetEpochs(merged,cloudData,localData);
 }
 function applySnapshot(data) {
   suppressSync = true;
@@ -1752,8 +1778,8 @@ $login('resetStudyRecords').onclick = async () => {
   }
   const selected = profiles.find(p => p.id === activeProfileId);
   if (!selected) return;
-  if (!confirm(`현재 선택된 '${selected.name}' 프로필의 학습 진행을 초기화할까요?\n\nDAY가 1일차로 돌아가고, 문장 체크·말하기 통과·날짜별 완료 기록·복습 목록·복습 일정이 삭제됩니다. 별·보상·게임 기록과 다른 프로필은 그대로 유지됩니다.`)) return;
-  const phrase = prompt(`마지막 확인입니다.
+  if (!await appConfirm(`현재 선택된 '${selected.name}' 프로필의 학습 진행을 초기화할까요?\n\nDAY가 1일차로 돌아가고, 문장 체크·말하기 통과·날짜별 완료 기록·복습 목록·복습 일정이 삭제됩니다. 별·보상·게임 기록과 다른 프로필은 그대로 유지됩니다.`)) return;
+  const phrase = await appPrompt(`마지막 확인입니다.
 
 초기화할 프로필: ${selected.name}
 
@@ -1764,7 +1790,9 @@ DAY를 1일차로 되돌리고 학습·말하기·복습 기록을 지우려면 
   }
   const before = readLocalSnapshot();
   const resetDayNo = currentDay();
+  clearTimeout(saveTimer); suppressSync=true;
   try {
+    markResetEpoch('study');
     localStorage.setItem('vocabSeq1981Records', '{}');
     localStorage.setItem('vocabSeq1981Checked', '{}');
     localStorage.setItem('vocabSeq1981Review', '{}');
@@ -1809,6 +1837,7 @@ DAY를 1일차로 되돌리고 학습·말하기·복습 기록을 지우려면 
     } catch (audioCleanupError) { console.warn('초기화 중 녹음 파일 정리 실패', audioCleanupError); }
 
     $login('startDate').value = iso(today);
+    previewDay=null;
     await persistProfileState();
     lastCloudData = readLocalSnapshot();
     if (typeof window.ilbbangRenderAfterCloudSync === 'function') window.ilbbangRenderAfterCloudSync();
@@ -1817,7 +1846,7 @@ DAY를 1일차로 되돌리고 학습·말하기·복습 기록을 지우려면 
   } catch (err) {
     applySnapshot(before);
     $login('resetStudyStatus').textContent = '초기화 저장에 실패했어요. 기존 기록을 복구했습니다: ' + (err.message || err);
-  }
+  } finally { suppressSync=false; }
 };
 
 async function confirmRewardReset(kind, statusId) {
@@ -1830,19 +1859,22 @@ async function confirmRewardReset(kind, statusId) {
   if (!selected) return;
   const isStars = kind === 'stars';
   const title = isStars ? '별 포인트' : '뭉이 성장';
-  if (!confirm(`현재 선택된 '${selected.name}' 프로필의 ${title}을 초기화할까요?\n\n${isStars ? '별 잔액을 0개로 만들고 사용 완료 내역을 정리합니다. 뭉이와 학습 기록은 유지됩니다.' : '뭉이를 아기 뭉이로 되돌립니다. 별 포인트와 학습 기록은 유지됩니다.'}`)) return;
-  const phrase = prompt(`마지막 확인입니다.\n\n초기화할 프로필: ${selected.name}\n\n계속하려면 프로필 이름을 똑같이 입력해 주세요.`);
+  if (!await appConfirm(`현재 선택된 '${selected.name}' 프로필의 ${title}을 초기화할까요?\n\n${isStars ? '별 잔액을 0개로 만들고 사용 완료 내역을 정리합니다. 뭉이와 학습 기록은 유지됩니다.' : '뭉이를 아기 뭉이로 되돌립니다. 별 포인트와 학습 기록은 유지됩니다.'}`)) return;
+  const phrase = await appPrompt(`마지막 확인입니다.\n\n초기화할 프로필: ${selected.name}\n\n계속하려면 프로필 이름을 똑같이 입력해 주세요.`);
   if (phrase !== selected.name) { output.textContent = '프로필 이름이 일치하지 않아 초기화를 취소했어요.'; return; }
   const before = readLocalSnapshot();
+  suppressSync=true; clearTimeout(saveTimer);
   try {
     if (isStars) {
+      markResetEpoch("stars");
       writeMap(REWARD_KEY, {});
       const requests = redeemedRequests();
       const pending = Object.fromEntries(Object.entries(requests).filter(([, item]) => item && item.status === 'pending'));
-      const shop = rewardShopData(); shop.requests = pending; shop.earned = {}; shop.resetAt = Date.now(); saveRewardShop(shop);
+      const shop = rewardShopData(); shop.earned = {}; shop.resetAt = Date.now(); if(window.ilbbangSaveSharedRewardShop) await window.ilbbangSaveSharedRewardShop(shop); writeMap(REWARD_SHOP_KEY,shop);
       writeMap(REDEEM_KEY, {});
       output.textContent = '별 포인트를 0개로 초기화했어요. 보상 항목과 뭉이·학습 기록은 그대로예요.';
     } else {
+      markResetEpoch('keke');
       writeMap(KEKE_PROGRESS_KEY, {});
       output.textContent = '뭉이를 1일 차 아기 모습으로 초기화했어요. 다음 새 학습 완료부터 다시 성장해요.';
     }
@@ -1854,7 +1886,7 @@ async function confirmRewardReset(kind, statusId) {
     applySnapshot(before);
     renderRewards();
     output.textContent = '초기화 저장에 실패했어요. 기존 데이터를 복구했습니다: ' + (err.message || err);
-  }
+  } finally { suppressSync=false; }
 }
 $login('resetStarPoints').onclick = () => confirmRewardReset('stars', 'resetStarStatus');
 $login('resetKekeGrowth').onclick = () => confirmRewardReset('keke', 'resetKekeStatus');
@@ -1880,7 +1912,7 @@ async function persistProfileState() {
   await runTransaction(db, async transaction => {
     const snap = await transaction.get(ref);
     const cloud = snap.exists() ? snap.data() : {};
-    const allData = { ...(cloud.profileData || {}), [activeProfileId]: localData };
+    const allData = { ...(cloud.profileData || {}), [activeProfileId]: mergeSnapshots(cloud.profileData?.[activeProfileId],localData) };
     transaction.set(ref, { profiles, activeProfileId, profileData: allData, updatedAt: serverTimestamp() });
     lastCloudData = allData[activeProfileId];
   });
@@ -1895,7 +1927,7 @@ async function saveCloudSnapshot(reason = '자동') {
     await runTransaction(db, async transaction => {
       const snap = await transaction.get(ref);
       const cloud = snap.exists() ? snap.data() : {};
-      const allData = { ...(cloud.profileData || {}), [activeProfileId]: localData };
+      const allData = { ...(cloud.profileData || {}), [activeProfileId]: mergeSnapshots(cloud.profileData?.[activeProfileId],localData) };
       // 일반 학습 기록 저장에서는 클라우드의 최신 프로필 목록을 보존합니다.
       // 오래 열린 다른 기기의 오래된 profiles 배열이 새 프로필을 덮어쓰지 않게 합니다.
       const cloudProfiles = Array.isArray(cloud.profiles) && cloud.profiles.length
@@ -1982,7 +2014,7 @@ async function loadAndMergeCloud(user) {
     await loadParentNotifySettings();
     if (stopCloudListener) stopCloudListener();
     stopCloudListener = onSnapshot(ref, cloudSnap => {
-      if (!syncReady || !cloudSnap.exists() || switchingProfile) return;
+      if (!syncReady || !cloudSnap.exists() || switchingProfile || suppressSync) return;
       const cloud = cloudSnap.data();
       if (Array.isArray(cloud.profiles)) {
         profiles = cloud.profiles.slice(0, PROFILE_LIMIT);
@@ -2020,7 +2052,7 @@ async function switchProfile(nextId) {
     await runTransaction(db, async transaction => {
       const snap = await transaction.get(ref);
       const cloud = snap.exists() ? snap.data() : {};
-      const allData = {...(cloud.profileData || {}), [activeProfileId]: readLocalSnapshot()};
+      const allData = {...(cloud.profileData || {}), [activeProfileId]: protectResetEpochs(readLocalSnapshot(),cloud.profileData?.[activeProfileId],readLocalSnapshot())};
       transaction.set(ref, {profiles, activeProfileId:nextId, profileData:allData, updatedAt:serverTimestamp()});
       profileData = allData;
     });
@@ -2040,7 +2072,7 @@ async function switchProfile(nextId) {
 $login('profileSelect').onchange = e => switchProfile(e.target.value);
 $login('addProfile').onclick = async () => {
   if (profiles.length >= PROFILE_LIMIT) return;
-  const name = prompt('새 프로필 이름을 입력해 주세요.');
+  const name = await appPrompt('새 프로필 이름을 입력해 주세요.');
   if (!name || !name.trim()) return;
   if (profiles.some(p=>p.name.toLowerCase()===name.trim().toLowerCase())) { profileMessage('이미 사용 중인 이름이에요.'); return; }
   try {
@@ -2059,7 +2091,7 @@ $login('addProfile').onclick = async () => {
 };
 $login('renameProfile').onclick = async () => {
   const current = profiles.find(p=>p.id===activeProfileId);
-  const name = prompt('프로필의 새 이름을 입력해 주세요.', current?.name || '');
+  const name = await appPrompt('프로필의 새 이름을 입력해 주세요.', current?.name || '');
   if (!name || !name.trim() || !current) return;
   current.name = name.trim().slice(0,20);
   try { await persistProfileState(); updateProfileControls(); profileMessage('프로필 이름을 변경했어요.'); }
@@ -2068,7 +2100,7 @@ $login('renameProfile').onclick = async () => {
 $login('deleteProfile').onclick = async () => {
   if (profiles.length <= 1) return;
   const current = profiles.find(p=>p.id===activeProfileId);
-  if (!current || !confirm(`'${current.name}' 프로필과 그 학습 기록을 삭제할까요? 이 작업은 되돌릴 수 없어요.`)) return;
+  if (!current || !await appConfirm(`'${current.name}' 프로필과 그 학습 기록을 삭제할까요? 이 작업은 되돌릴 수 없어요.`)) return;
   const replacement = profiles.find(p=>p.id!==activeProfileId);
   try {
     profiles = profiles.filter(p=>p.id!==activeProfileId);
