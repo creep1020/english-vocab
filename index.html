@@ -1069,6 +1069,16 @@ $('reviewRevealBtn').onclick=()=>{
  completeReviewItem(item,mode,true);
 };
 
+function renderCalendar(){
+ const y=calendarDate.getFullYear(),m=calendarDate.getMonth(),first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),r=readRecords();
+ const daysFor=ds=>[...new Set(Object.keys(r).filter(k=>k.startsWith(ds+'|')&&r[k]===true).map(k=>Number(k.split('|')[1])).filter(n=>Number.isInteger(n)&&n>=1&&n<=DATA.length))].sort((a,b)=>a-b);
+ $('monthTitle').textContent=`${y}년 ${m+1}월 학습 기록`;
+ let out=['일','월','화','수','목','금','토'].map(d=>`<div class="dow">${d}</div>`).join(''),history=[];
+ for(let i=0;i<first;i++)out+='<div></div>';
+ for(let d=1;d<=last;d++){const ds=iso(new Date(y,m,d)),days=daysFor(ds);out+=`<div class="calday ${days.length?'done':''} ${ds===iso(today)?'today':''}"><span>${d}</span><span>${days.length?days.map(n=>'D'+n).join(' '):''}</span></div>`;if(days.length)history.push(`<div style="padding:8px 0;border-bottom:1px solid #ddd">${m+1}월 ${d}일: ${days.length}강 완료 (${days.map(n=>'DAY '+n).join(', ')})</div>`);}
+ $('calendar').innerHTML=out;
+ $('lessonHistory').innerHTML=`<strong>오늘 ${daysFor(iso(today)).length}강 · 누적 ${completedDays(r).size}/${DATA.length}강 (${Math.round(completedDays(r).size/DATA.length*100)}%)</strong>`+(history.reverse().join('')||'<p class="small">이 달의 완료 기록이 없습니다.</p>');
+}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 for(let d=1;d<=DATA.length;d++){let o=document.createElement('option');o.value=d;o.textContent=`DAY ${d}`;$('daySelect').appendChild(o);}
 $('startDate').value=localStorage.getItem('vocabSeq1981Start')||iso(today);
